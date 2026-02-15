@@ -18,6 +18,11 @@ services:
       - ./paperless/media:/usr/src/paperless/media
       - ./paperless/export:/usr/src/paperless/export
       - ./paperless/consume:/usr/src/paperless/consume
+    labels:
+      tsdproxy.enable: true
+      tsdproxy.name: "paperless"
+      tsdproxy.port.1: "443/https:8000/http"
+      tsdproxy.redirect.1: "80->443"
   
   # postgres database for paperless-ngx
   postgres:
@@ -72,6 +77,11 @@ services:
       - "3001:8080"
     volumes:
       - ./open-webui/data:/app/backend/data
+    labels:
+      tsdproxy.enable: true
+      tsdproxy.name: "paperless-open-webui"
+      tsdproxy.port.1: "443/https:8080/http"
+      tsdproxy.redirect.1: "80->443"
 
   # ollama service for local LLMs
   ollama:
@@ -105,7 +115,11 @@ services:
       - ./paperless-ai/.env
     volumes:
       - ./paperless-ai/data:/app/data
-  
+    labels:
+      tsdproxy.enable: true
+      tsdproxy.name: "paperless-ai"
+      tsdproxy.port.1: "443/https:3000/http"
+      tsdproxy.redirect.1: "80->443"
 
   # paperless-gpt service
   paperless-gpt:
@@ -121,7 +135,11 @@ services:
       - ./paperless-gpt/.env
     volumes:
       - ./paperless-gpt/prompts:/app/prompts # Mount the prompts directory
-
+    labels:
+      tsdproxy.enable: true
+      tsdproxy.name: "paperless-gpt"
+      tsdproxy.port.1: "443/https:8080/http"
+      tsdproxy.redirect.1: "80->443"
 
   # optional but helpful log viewer
   dozzle:
@@ -135,3 +153,8 @@ services:
       - ./dozzle/data:/data
     ports:
       - "8080:8080"
+    labels:
+      tsdproxy.enable: true
+      tsdproxy.name: "paperless-dozzle"
+      tsdproxy.port.1: "443/https:8080/http"
+      tsdproxy.redirect.1: "80->443"
