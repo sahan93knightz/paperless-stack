@@ -18,25 +18,27 @@ services:
       - ./paperless/media:/usr/src/paperless/media
       - ./paperless/export:/usr/src/paperless/export
       - ./paperless/consume:/usr/src/paperless/consume
+    environment:
+      - PAPERLESS_TIME_ZONE=Asia/Colombo
     labels:
       tsdproxy.enable: true
       tsdproxy.name: "paperless"
       tsdproxy.port.1: "443/https:8000/http"
       tsdproxy.redirect.1: "80->443"
   
-  # postgres database for paperless-ngx
+  # postgres database
   postgres:
-    image: postgres:18
+    image: postgres:16
     restart: unless-stopped
     container_name: postgres
     env_file: 
       - ./postgres/.env
     volumes:
-      - ./postgres/data:/var/lib/postgresql
+      - ./postgres/data:/var/lib/postgresql/data
   
-  # redis database for paperless-ngx
+  # redis database
   redis:
-    image: docker.io/library/redis:8
+    image: redis:7-alpine
     container_name: redis
     restart: unless-stopped
     env_file: 
@@ -44,9 +46,9 @@ services:
     volumes:
       - ./redis/data:/data
   
-  # gotenberg service that paperless uses for document conversion
+  # gotenberg service
   gotenberg:
-    image: docker.io/gotenberg/gotenberg:8.25
+    image: docker.io/gotenberg/gotenberg:8
     container_name: gotenberg
     env_file: 
       - ./gotenberg/.env
@@ -56,23 +58,25 @@ services:
       - "--chromium-disable-javascript=true"
       - "--chromium-allow-list=file:///tmp/.*"
   
-  # tika service that paperless uses for document text extraction
+  # tika service
   tika:
     image: docker.io/apache/tika:latest
     container_name: tika
     restart: unless-stopped
     env_file: ./tika/.env
-  
 
-    # open-webui service for LLM interaction
+  # open-webui service
   open-webui:
     image: ghcr.io/open-webui/open-webui:latest
     container_name: open-webui
     restart: unless-stopped
     env_file:
       - ./open-webui/.env
-    depends_on:
-      - ollama
+    environment:
+      # Connects to Native Mac Ollama
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "3001:8080"
     volumes:
@@ -83,18 +87,7 @@ services:
       tsdproxy.port.1: "443/https:8080/http"
       tsdproxy.redirect.1: "80->443"
 
-  # ollama service for local LLMs
-  ollama:
-    image: ollama/ollama:latest
-    container_name: ollama
-    env_file:
-      - ./ollama/.env
-    volumes:
-      - ./ollama/data/:/root/.ollama
-      - ./ollama/models:/ollama-models
-    restart: unless-stopped
-    devices:
-          - /dev/dri:/dev/dri # Passes through Intel iGPU (optional, mostly for other apps)
+  # REMOVED OLLAMA CONTAINER (Running Natively)
 
   # paperless-ai service
   paperless-ai:
@@ -102,14 +95,21 @@ services:
     container_name: paperless-ai
     restart: unless-stopped
     depends_on:
-      - ollama
       - paperless
     ports:
       - "3000:3000"
     env_file:
       - ./paperless-ai/.env
+    environment:
+      - TZ=Asia/Colombo
+      # Connects to Native Mac Ollama
+      - OLLAMA_API_URL=http://host.docker.internal:11434
+      # Internal Docker connection
+      - PAPERLESS_API_URL=http://paperless-ngx:8000 
     volumes:
       - ./paperless-ai/data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     labels:
       tsdproxy.enable: true
       tsdproxy.name: "paperless-ai"
@@ -122,21 +122,27 @@ services:
     container_name: paperless-gpt
     restart: unless-stopped
     depends_on:
-      - ollama
       - paperless
     ports:
       - "3002:8080"
     env_file:
       - ./paperless-gpt/.env
+    environment:
+      # Connects to Native Mac Ollama
+      - OLLAMA_HOST=http://host.docker.internal:11434
+      # Internal Docker connection
+      - PAPERLESS_BASE_URL=http://paperless-ngx:8000
     volumes:
-      - ./paperless-gpt/prompts:/app/prompts # Mount the prompts directory
+      - ./paperless-gpt/prompts:/app/prompts
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     labels:
       tsdproxy.enable: true
       tsdproxy.name: "paperless-gpt"
       tsdproxy.port.1: "443/https:8080/http"
       tsdproxy.redirect.1: "80->443"
 
-  # optional but helpful log viewer
+  # dozzle log viewer
   dozzle:
     image: amir20/dozzle:latest
     restart: unless-stopped
